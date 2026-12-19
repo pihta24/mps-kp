@@ -370,6 +370,7 @@ def main():
             mine = os.path.basename(os.path.dirname(d))
     taken = lambda n: read(os.path.join(ROOT, "students", n, "issue")).strip() not in ("", issue)
     takeover = ""  # номер прежнего Issue, если этот Issue продолжает ту же папку
+    takeover_state = ""
     if taken(nick):
         other = read(os.path.join(ROOT, "students", nick, "variant.yaml"))
         om = re.search(r"^m:\s*(\d+)", other, re.M)
@@ -382,9 +383,11 @@ def main():
             author = os.environ.get("ISSUE_AUTHOR", "")
             if state == "closed":
                 takeover = prev  # закрытый Issue: прежний сценарий продолжения папки
+                takeover_state = state
             elif state == "missing" and owner and author.casefold() == owner.casefold() \
                     and same_student(os.path.join(ROOT, "students", nick, "variant.yaml"), group, m, fio):
                 takeover = prev  # владелец восстанавливает только подтверждённую идентичность студента
+                takeover_state = state
             elif state == "missing":
                 reply.append(f"❌ Папка `students/{nick}/` связана с Issue #{prev}, которого нет в этом репозитории. "
                              "Автоматически восстановить её может только владелец репозитория, если ФИО, группа и вариант "
@@ -430,7 +433,13 @@ def main():
             if "km1" not in dispatch and "km1-next" not in dispatch:
                 dispatch.append("km1-next")  # заново: КМ-1 → КМ-2 → КМ-3 по текущим файлам студента
             reply.append(welcome(nick, fio, group, m))
-            reply.append(f"🔁 Продолжаю папку `students/{nick}/` из закрытого Issue #{takeover}: ваши файлы (ПЗ, программы, замечания) "
+            if takeover_state == "missing":
+                source = f": прежний Issue #{takeover} отсутствует в этом репозитории."
+                files = " Ваши файлы"
+            else:
+                source = f" из закрытого Issue #{takeover}:"
+                files = " ваши файлы"
+            reply.append(f"🔁 Продолжаю папку `students/{nick}/`{source}{files} (ПЗ, программы, замечания) "
                          "на месте, сборка идёт заново. **Прошлые прогоны не перетираются** — ни в ветке `results`, ни на Яндекс-диске: "
                          "новые получат следующие номера (`СХЕМА-N+1`, `ПЗ1-K+1 по СХЕМА-…`). История и карточки — в Issue "
                          f"#{takeover}, новые — здесь.")

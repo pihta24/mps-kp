@@ -67,6 +67,8 @@ class OrphanIssueRecoveryTests(unittest.TestCase):
         output, reply = self.run_bot(self.response(404, '{"message":"Not Found"}', returncode=1))
 
         self.assertIn("Продолжаю папку `students/a12_kruglov_is/`", reply)
+        self.assertIn("прежний Issue #26 отсутствует в этом репозитории", reply)
+        self.assertNotIn("из закрытого Issue #26", reply)
         self.assertIn("dispatch=km1-next", output)
         with open(os.path.join(self.students, "issue"), encoding="utf-8") as file:
             self.assertEqual(file.read(), "101\n")
@@ -85,6 +87,8 @@ class OrphanIssueRecoveryTests(unittest.TestCase):
         output, reply = self.run_bot(self.response(200, '"closed"'), author="student")
 
         self.assertIn("Продолжаю папку `students/a12_kruglov_is/`", reply)
+        self.assertIn("из закрытого Issue #26", reply)
+        self.assertNotIn("отсутствует в этом репозитории", reply)
         self.assertIn("dispatch=km1-next", output)
 
     def test_non_owner_cannot_recover_missing_issue(self):
