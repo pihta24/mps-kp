@@ -273,6 +273,7 @@ func Build(lib *Lib, v Variant, seed string) *Sheet {
 	b.Renumber()
 	if v.Fixes != nil {
 		b.FixErrs = append(b.FixErrs, b.applyValues(v.Fixes)...)
+		b.FixErrs = append(b.FixErrs, b.Sheet.applyCenterGateRefs(v.Fixes)...)
 	}
 	b.notes()
 	return b.Sheet
@@ -948,9 +949,12 @@ func (b *builder) power() {
 	last := xs + float64(n-1)*pitch
 	b.Wire(Pt{x, yv}, Pt{last, yv})
 	b.Wire(Pt{x, yg}, Pt{last, yg})
-	xc := b.conn("xsPwr", "pwr", "CONN_PWR", "XS1", Pt{175.26, yv})
-	b.Wire(Pt{last, yv}, cp(xc, 1))
-	b.Wire(Pt{last, yg}, Pt{168.91, yg}, Pt{168.91, cp(xc, 2).Y}, cp(xc, 2))
+	xs1At := Pt{175.26 + b.Sheet.J.XS1DX, yv + b.Sheet.J.XS1DY}
+	xc := b.conn("xsPwr", "pwr", "CONN_PWR", "XS1", xs1At)
+	p1, p2 := cp(xc, 1), cp(xc, 2)
+	b.Wire(Pt{last, yv}, Pt{p1.X, yv}, p1)
+	xs1GndX := xs1At.X - 6.35
+	b.Wire(Pt{last, yg}, Pt{xs1GndX, yg}, Pt{xs1GndX, p2.Y}, p2)
 	b.moveSince(mark, 0, b.Sheet.J.PwrDY)
 
 	if b.v.Decoder {
@@ -979,10 +983,19 @@ func (b *builder) notes() {
 		for _, l := range b.Fixes.NoteAdd {
 			lines = append(lines, fmt.Sprintf("%d. %s", len(lines), strings.TrimSpace(l)))
 		}
+		var errs []string
+		lines, errs = b.Fixes.replaceNotes(lines)
+		b.FixErrs = append(b.FixErrs, errs...)
 	}
 	if b.v.Decoder {
 		// «примечание д.б. выравнено по нижнему краю к рамке» (Михалин, 16.10.2026): нижняя строка — над основной надписью
-		b.TextBottom(strings.Join(lines, "\n"), Pt{229.87, 231.14}, b.Sheet.J.NoteFont) // левый край — по левому краю штампа
+		at := Pt{229.87, 231.14}
+		if b.Fixes != nil && b.Fixes.NoteFrame {
+			// keep the anchor fixed relative to the frame when the rest of the sheet is jittered.
+			at.X += b.Sheet.J.NoteFixDX - b.Sheet.J.ShiftX
+			at.Y += b.Sheet.J.NoteFixDY - b.Sheet.J.ShiftY
+		}
+		b.TextBottom(strings.Join(lines, "\n"), at, b.Sheet.J.NoteFont)
 		return
 	}
 	b.Text(strings.Join(lines, "\n"), Pt{229.87 + b.Sheet.J.NoteDX, 206.375 + b.notesDY() + b.Sheet.J.NoteDY}, b.Sheet.J.NoteFont)

@@ -4,3 +4,8 @@ bom_names:
   R1: "МЛТ-0,125 10 кОм ±5 %"
 move:
   note: [0, 5.08]
+  xs1: [-25.4, 0]
+note_frame: true
+center_gate_refs: true
+note_replace:
+  "Неиспользуемые входы к GND:": "Подключить к GND выводы:"

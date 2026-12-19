@@ -55,11 +55,41 @@ def raw(nick, rel):
 
 
 def issue_state(n):
-    """open | closed | "" — состояние Issue (gh, токен джобы); не получилось — пусто (тогда папку не отдаём)."""
-    if not n:
+    """open | closed | missing | "" — состояние Issue; ошибки API остаются неизвестными."""
+    if not re.fullmatch(r"\d+", str(n)):
         return ""
-    r = subprocess.run(["gh", "api", f"repos/{REPO}/issues/{n}", "--jq", ".state"], capture_output=True, text=True)
-    return r.stdout.strip() if r.returncode == 0 else ""
+    r = subprocess.run(["gh", "api", "--include", f"repos/{REPO}/issues/{n}", "--jq", ".state"],
+                       capture_output=True, text=True)
+    statuses = re.findall(r"(?m)^HTTP/\S+\s+(\d{3})\b", r.stdout)
+    if statuses:
+        status = int(statuses[-1])
+        if status == 404:
+            return "missing"
+        if status != 200 or r.returncode != 0:
+            return ""
+        body = re.search(r"\r?\n\r?\n(.*)\Z", r.stdout, re.S)
+        if body:
+            state = body.group(1).strip().strip('"')
+            return state if state in ("open", "closed") else ""
+    if r.returncode != 0 and re.search(r"(?m)^gh: .*\bHTTP 404\b", r.stderr):
+        return "missing"
+    return ""
+
+
+def same_student(path, group, m, fio):
+    """Проверяет точное совпадение нормализованных group, m и name в variant.yaml."""
+    text = read(path)
+    values = {}
+    for key in ("group", "m", "name"):
+        match = re.search(rf"^{key}:\s*(.*?)\s*$", text, re.M)
+        if not match:
+            return False
+        values[key] = match.group(1)
+    try:
+        stored_m = str(int(values["m"]))
+    except ValueError:
+        return False
+    return (values["group"], stored_m, norm_fio(values["name"])) == (group, str(int(m)), fio)
 
 
 def welcome(nick, fio, group, m):
@@ -339,17 +369,37 @@ def main():
         if read(d).strip() == issue:
             mine = os.path.basename(os.path.dirname(d))
     taken = lambda n: read(os.path.join(ROOT, "students", n, "issue")).strip() not in ("", issue)
-    takeover = ""  # номер прежнего (закрытого) Issue, если этот Issue продолжает ту же папку
+    takeover = ""  # номер прежнего Issue, если этот Issue продолжает ту же папку
     if taken(nick):
         other = read(os.path.join(ROOT, "students", nick, "variant.yaml"))
         om = re.search(r"^m:\s*(\d+)", other, re.M)
         prev = read(os.path.join(ROOT, "students", nick, "issue")).strip()
         if om and om.group(1) != m:
             nick = f"{nick}_{m}"  # тёзка в той же группе с другим вариантом
-        elif event == "opened" and issue_state(prev) == "closed":
-            takeover = prev  # тот же студент начал новый Issue, старый закрыт: продолжаем его папку, прогоны — дальше по номерам
+        elif event == "opened":
+            state = issue_state(prev)
+            owner = os.environ.get("REPO_OWNER", "")
+            author = os.environ.get("ISSUE_AUTHOR", "")
+            if state == "closed":
+                takeover = prev  # закрытый Issue: прежний сценарий продолжения папки
+            elif state == "missing" and owner and author.casefold() == owner.casefold() \
+                    and same_student(os.path.join(ROOT, "students", nick, "variant.yaml"), group, m, fio):
+                takeover = prev  # владелец восстанавливает только подтверждённую идентичность студента
+            elif state == "missing":
+                reply.append(f"❌ Папка `students/{nick}/` связана с Issue #{prev}, которого нет в этом репозитории. "
+                             "Автоматически восстановить её может только владелец репозитория, если ФИО, группа и вариант "
+                             "в новой форме полностью совпадают. Папка не изменена.")
+                return finish("", [], [], reply)
+            elif not state:
+                reply.append(f"❌ Не удалось проверить статус прежнего Issue #{prev} через GitHub API. "
+                             "Папка не изменена; повторите позже.")
+                return finish("", [], [], reply)
+            else:
+                reply.append(f"❌ Вариант {m} группы {group} с этим ФИО уже ведётся в Issue #{prev}. "
+                             "Работайте там. Начать заново в новом Issue — сначала закройте старый (прогоны и история в нём сохранятся).")
+                return finish("", [], [], reply)
         else:
-            reply.append(f"❌ Вариант {m} группы {group} с этим ФИО уже ведётся в Issue #{read(os.path.join(ROOT, 'students', nick, 'issue')).strip()}. "
+            reply.append(f"❌ Вариант {m} группы {group} с этим ФИО уже ведётся в Issue #{prev}. "
                          "Работайте там. Начать заново в новом Issue — сначала закройте старый (прогоны и история в нём сохранятся).")
             return finish("", [], [], reply)
     for vy in glob.glob(os.path.join(ROOT, "students", "*", "variant.yaml")):
