@@ -1,0 +1,4 @@
+СХЕМА-1
+workflow: КМ-1 схема и перечень, запуск https://github.com/wwwcont/mps-kp/actions/runs/49903613977
+коммит: c943246e26a0aa6c8472879b9f7adfb1e57577bf
+дата: 2026-12-16 21:02 UTC

@@ -1,0 +1,4 @@
+ПЗ2-8 по СХЕМА-2
+workflow: КМ-3 программы и ПЗ2, запуск https://github.com/wwwcont/mps-kp/actions/runs/49032417665
+коммит: 87198b4ed925fabb6eef793f62c0b57194c1f19e
+дата: 2026-12-12 22:09 UTC

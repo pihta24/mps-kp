@@ -1,0 +1,4 @@
+ПЗ1-1 по СХЕМА-1
+workflow: КМ-2 ПЗ1, запуск https://github.com/wwwcont/mps-kp/actions/runs/49839959295
+коммит: 8360bc2a5b29c9657705829388f3c31ddf51f80e
+дата: 2026-12-16 16:02 UTC

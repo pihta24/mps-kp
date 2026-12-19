@@ -1,0 +1,14 @@
+{
+  "group": "А-12",
+  "group_full": "А-12-23",
+  "m": 12,
+  "student": "Круглов И.С.",
+  "checker": "Михалин С.Н.",
+  "style_req": "",
+  "style": "авто",
+  "date": "19.12.26",
+  "fixes": "d7cacfc83f89",
+  "nick": "a12_kruglov_is",
+  "commit": "904c55d41ddc8c56d3d0943824177fc02e604cbe",
+  "dest": "А-12-23/12 Круглов И.С."
+}
